@@ -38,14 +38,14 @@ class LayerNorm:
     def __init__(self, n_embd : int, eps : float = 1e-5):
         self.n_embd = n_embd
         self.eps = eps
-        self.weight = Tensor.ones(shape=(self.n_embd, ), std=0.02)
+        self.weight = Tensor.ones(shape=(self.n_embd, ))
         self.bias = Tensor.zeros(shape=(n_embd, ))
 
     def __call__(self, x : Tensor):
         mean = x.sum(axis=-1, keepdims=True) / self.n_embd
         var = (((x - mean)**2).sum(axis=-1, keepdims=True) / self.n_embd)
         std = (var + self.eps)**0.5
-        x = (x - std) / mean
+        x = (x - mean) / std
         return x * self.weight + self.bias
 
     def parameters(self) -> list[Tensor]:
