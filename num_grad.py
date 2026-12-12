@@ -218,6 +218,12 @@ class Tensor:
         out_data = np.zeros(shape)
         return cls(out_data)
 
+    @classmethod
+    def ones(cls, shape):
+        out_data = np.ones(shape)
+        return cls(out_data)
+    
+
     
 
 
