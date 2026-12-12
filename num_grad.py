@@ -62,10 +62,10 @@ class Tensor:
     def __rmul__(self, other):
         return self * other
 
-    def __sub__(self, other) -> Tensor:
+    def __sub__(self, other):
         return self + (-other)
 
-    def __rsub__(self, other) -> Tensor:
+    def __rsub__(self, other):
         return -self + other
 
     def __truediv__(self, other):
@@ -98,13 +98,13 @@ class Tensor:
 
         return out
 
-    def __matmul__(self, other):
+    def __matmul__(self, other : Tensor):
         out_data = self.data @ other.data
         out = Tensor(out_data, (self, other))
 
         def _backward():
-            self.grad += out.grad @ other.data.T
-            other.grad += self.data.T @ out.grad
+            self.grad += _unbroadcast(out.grad @ other.data.swapaxes(-1, -2), self.shape)
+            other.grad += _unbroadcast(self.data.swapaxes(-1, -2) @ out.grad, other.shape)
         out._backward = _backward
 
         return out
@@ -153,7 +153,7 @@ class Tensor:
 
         return out
 
-    def max(self, axis : tuple) -> Tensor:
+    def max(self, axis : tuple):
         out_data = np.max(self.data, axis=axis)
         out = Tensor(out_data, (self, ))
 
@@ -164,7 +164,7 @@ class Tensor:
 
         return out
 
-    def reshape(self, *shape : int) -> Tensor:
+    def reshape(self, *shape : int):
         out_data = self.data.reshape(shape)
         out = Tensor(out_data, (self, ))
 
