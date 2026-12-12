@@ -174,6 +174,17 @@ class Tensor:
 
         return out
 
+    def transpose(self, dim0, dim1):
+        out_data = self.data.swapaxes(dim0, dim1)
+        out = Tensor(out_data, (self, ))
+
+        def _backward():
+            self.grad += out.grad.swapaxes(dim0, dim1)
+
+        out._backward = _backward
+
+        return out
+
     def backward(self):
         self.grad = np.ones_like(self.data)
         stack = [self]
