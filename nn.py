@@ -1,5 +1,5 @@
 from num_grad import Tensor
-from functional import im2col, max_pool2d
+from functional import softmax
 
 class Linear:
 
@@ -50,3 +50,27 @@ class LayerNorm:
 
     def parameters(self) -> list[Tensor]:
         return [self.weight, self.bias]
+
+
+class Head:
+
+    def __init__(self, n_embd : int, head_size : int):
+        self.head_size = head_size
+        self.query = Linear(n_embd, head_size)
+        self.key = Linear(n_embd, head_size)
+        self.value = Linear(n_embd, head_size)
+
+    def __call__(self, x : Tensor):
+        q = self.query(x)
+        k = self.key(x)
+        v = self.value(x)
+        scores = q @ k.transpose(-2, -1) 
+        scores = scores * self.head_size**(-0.5)
+        att = softmax(scores, dim=-1)
+        return att @ v
+
+    def parameters(self) -> list[Tensor]:
+        return self.query.parameters() + self.key.parameters() + self.value.parameters()
+    
+
+
