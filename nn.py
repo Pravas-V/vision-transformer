@@ -73,4 +73,21 @@ class Head:
         return self.query.parameters() + self.key.parameters() + self.value.parameters()
     
 
+class Block:
+
+    def __init__(self, n_embd : int):
+        self.n_embd = n_embd
+        self.ln1 = LayerNorm(n_embd)
+        self.attn = Head(n_embd, n_embd)
+        self.ln2 = LayerNorm(n_embd)
+        self.mlp = MLP([n_embd, 4 * n_embd, n_embd])
+
+    def __call__(self, x : Tensor):
+        x = x + self.attn(self.ln1(x))
+        x = x + self.mlp(self.ln2(x))
+        return x
+
+    def parameters(self) -> list[Tensor]:
+        return self.ln1.parameters() + self.attn.parameters() + self.ln2.parameters() + self.mlp.parameters()
+    
 
