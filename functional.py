@@ -4,7 +4,7 @@ from num_grad import Tensor
 def softmax(x : Tensor, dim : int) -> Tensor:
     x = x - x.data.max(axis=dim, keepdims=True)
     e = x.exp()
-    return e / e.sum(axis=1, keepdims=True)
+    return e / e.sum(axis=dim, keepdims=True)
 
 def cross_entropy(probs : Tensor, targets : np.ndarray) -> Tensor:
     B, D = probs.shape
