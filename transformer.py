@@ -11,20 +11,23 @@ def to_tokens(model: TransformerClassifier, images: np.ndarray) -> Tensor:
     return Tensor(images.reshape(len(images), model.seq_len, model.token_dim))
 
 
-def evaluate(model: TransformerClassifier, images: np.ndarray, labels: np.ndarray,
-             chunk_size: int = 1000) -> float:
-    correct = 0
+def estimate(model: TransformerClassifier, images: np.ndarray, labels: np.ndarray,
+             chunk_size: int = 1000) -> tuple[float, float]:
+    '''average loss and accuracy over all given images (no training)'''
+    total_loss, correct = 0.0, 0
     for i in range(0, len(images), chunk_size):
-        logits = model(to_tokens(model, images[i:i + chunk_size]))
-        correct += np.sum(logits.data.argmax(axis=1) == labels[i:i + chunk_size])
-    return correct / len(images)
+        xb, yb = images[i:i + chunk_size], labels[i:i + chunk_size]
+        logits = model(to_tokens(model, xb))
+        total_loss += cross_entropy(softmax(logits, dim=-1), yb).data * len(yb)
+        correct += np.sum(logits.data.argmax(axis=1) == yb)
+    return total_loss / len(images), correct / len(images)
 
 
 def train(model: TransformerClassifier,
           train_images: np.ndarray, train_labels: np.ndarray,
           test_images: np.ndarray, test_labels: np.ndarray,
           steps: int = 3000, lr: float = 1e-3, batch_size: int = 128,
-          print_every: int = 100) -> None:
+          eval_every: int = 250, eval_size: int = 2000) -> None:
     opt = AdamW(model.parameters(), lr=lr)
 
     for step in range(1, steps + 1):
@@ -39,10 +42,14 @@ def train(model: TransformerClassifier,
         loss.backward()
         opt.step()
 
-        if step % print_every == 0 or step == 1:
-            print(f'step {step}: loss {loss.data:.4f}')
+        if step == 1 or step % eval_every == 0:
+            tr_loss, tr_acc = estimate(model, train_images[:eval_size], train_labels[:eval_size])
+            te_loss, te_acc = estimate(model, test_images[:eval_size], test_labels[:eval_size])
+            print(f'step {step}: train loss {tr_loss:.4f} acc {tr_acc:.4f} | '
+                  f'test loss {te_loss:.4f} acc {te_acc:.4f}')
 
-    print(f'test acc: {evaluate(model, test_images, test_labels):.4f}')
+    _, test_acc = estimate(model, test_images, test_labels)
+    print(f'final test acc (all 10k): {test_acc:.4f}')
 
 
 if __name__ == '__main__':
