@@ -91,3 +91,37 @@ class Block:
         return self.ln1.parameters() + self.attn.parameters() + self.ln2.parameters() + self.mlp.parameters()
     
 
+class TransformerClassifier:
+
+    def __init__(self, seq_len, token_dim, n_embd, n_blocks, n_classes):
+        self.embed = Linear(token_dim, n_embd)
+        self.pos = Tensor.randn((seq_len, n_embd), std=0.02)
+        self.blocks = [Block(n_embd) for _ in range(n_blocks)]
+        self.ln_f = LayerNorm(n_embd)
+        self.head = Linear(n_embd, n_classes)
+        self.seq_len = seq_len
+
+    def __call__(self, x : Tensor):
+        '''
+        x : (B, seq_len, token_dim)
+        '''
+        x = self.embed(x) + self.pos
+        for block in self.blocks:
+            x = block(x)
+
+        x = self.ln_f(x)
+        x = x.sum(axis=1) / self.seq_len
+
+        x = self.head(x)
+        return x
+
+    def parameters(self):
+        params = self.embed.parameters() + [self.pos] + self.ln_f.parameters() + self.head.parameters()
+        for b in self.blocks:
+            params.extend(b.parameters())
+        return params
+
+
+
+
+        
