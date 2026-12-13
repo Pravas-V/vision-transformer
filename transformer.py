@@ -12,7 +12,7 @@ def to_tokens(model: TransformerClassifier, images: np.ndarray) -> Tensor:
 
 
 def estimate(model: TransformerClassifier, images: np.ndarray, labels: np.ndarray,
-             chunk_size: int = 1000) -> tuple[float, float]:
+             chunk_size: int = 250) -> tuple[float, float]:
     '''average loss and accuracy over all given images (no training)'''
     total_loss, correct = 0.0, 0
     for i in range(0, len(images), chunk_size):
@@ -30,7 +30,13 @@ def train(model: TransformerClassifier,
           eval_every: int = 250, eval_size: int = 2000) -> None:
     opt = AdamW(model.parameters(), lr=lr)
 
-    for step in range(1, steps + 1):
+    for step in range(steps):
+        if step % eval_every == 0:
+            tr_loss, tr_acc = estimate(model, train_images[:eval_size], train_labels[:eval_size])
+            te_loss, te_acc = estimate(model, test_images[:eval_size], test_labels[:eval_size])
+            print(f'step {step}: train loss {tr_loss:.4f} acc {tr_acc:.4f} | '
+                  f'test loss {te_loss:.4f} acc {te_acc:.4f}')
+
         if step == int(0.8 * steps):
             opt.lr /= 10
 
@@ -41,12 +47,6 @@ def train(model: TransformerClassifier,
         opt.zero_grad()
         loss.backward()
         opt.step()
-
-        if step == 1 or step % eval_every == 0:
-            tr_loss, tr_acc = estimate(model, train_images[:eval_size], train_labels[:eval_size])
-            te_loss, te_acc = estimate(model, test_images[:eval_size], test_labels[:eval_size])
-            print(f'step {step}: train loss {tr_loss:.4f} acc {tr_acc:.4f} | '
-                  f'test loss {te_loss:.4f} acc {te_acc:.4f}')
 
     _, test_acc = estimate(model, test_images, test_labels)
     print(f'final test acc (all 10k): {test_acc:.4f}')
