@@ -6,48 +6,46 @@ from functional import softmax, cross_entropy
 from datasets import load_fashion_mnist, get_batch
 
 
-def evaluate(model: TransformerClassifier, images: np.ndarray, labels: np.ndarray, image_size: int, chunk_size: int = 1000) -> float:
+def to_tokens(model: TransformerClassifier, images: np.ndarray) -> Tensor:
+    '''(N, 784) -> (N, seq_len, token_dim) Tensor'''
+    return Tensor(images.reshape(len(images), model.seq_len, model.token_dim))
+
+
+def evaluate(model: TransformerClassifier, images: np.ndarray, labels: np.ndarray,
+             chunk_size: int = 1000) -> float:
     correct = 0
-    for start in range(0, len(images), chunk_size):
-        xb = images[start : start + chunk_size]
-        yb = labels[start : start + chunk_size]
-        xb = xb.reshape(len(yb), model.seq_len, model.)
-        logits = model(Tensor(xb))
-        correct += np.sum(np.argmax(logits.data, axis=1) == yb)
-    return correct / len(images)    
+    for i in range(0, len(images), chunk_size):
+        logits = model(to_tokens(model, images[i:i + chunk_size]))
+        correct += np.sum(logits.data.argmax(axis=1) == labels[i:i + chunk_size])
+    return correct / len(images)
 
 
-def train(model: TransformerClassifier, train_images: np.ndarray, train_labels: np.ndarray,
-          test_images: np.ndarray, test_labels: np.ndarray, seq_len: int = 28, token_dim: int = 28,
-          n_embd : int = 64, n_blocks : int = 2, n_classes : int = 10,
-          steps: int = 3000, lr: float = 1e-3, batch_size: int = 128) -> list[float]:
+def train(model: TransformerClassifier,
+          train_images: np.ndarray, train_labels: np.ndarray,
+          test_images: np.ndarray, test_labels: np.ndarray,
+          steps: int = 3000, lr: float = 1e-3, batch_size: int = 128,
+          print_every: int = 100) -> None:
+    opt = AdamW(model.parameters(), lr=lr)
 
-    opt = AdamW(model.parameters(), lr=lr)    
-
-    losses = []
-    for step in range(steps):
+    for step in range(1, steps + 1):
         if step == int(0.8 * steps):
-            opt.lr = opt.lr / 10
+            opt.lr /= 10
 
-        xb, yb = get_batch(train_images, train_labels, batch_size=batch_size)
-        xb = xb.reshape(batch_size, seq_len, token_dim)
-        logits = model(Tensor(xb))
-        probs = softmax(logits, dim=-1)
-        loss = cross_entropy(probs, yb)
-        losses.append(loss.data)
+        xb, yb = get_batch(train_images, train_labels, batch_size)
+        logits = model(to_tokens(model, xb))
+        loss = cross_entropy(softmax(logits, dim=-1), yb)
 
         opt.zero_grad()
         loss.backward()
         opt.step()
 
-        if step == 0 or (step + 1) % 1000 == 0:
-            test_acc = evaluate(model, test_images, test_labels)
-            print(f'step {step + 1}: train loss = {loss.data:.4f}, test acc = {test_acc:.4f}')
+        if step % print_every == 0:
+            print(f'step {step}: loss {loss.data:.4f}')
 
-    return losses
+    print(f'test acc: {evaluate(model, test_images, test_labels):.4f}')
 
 
-if __name__ == "__main__":
+if __name__ == '__main__':
     train_labels, train_images, test_labels, test_images = load_fashion_mnist()
-    model = TransformerClassifier(seq_len=28, token_dim=28, n_embd=64, n_blocks=2, n_classes=10)  
-    losses = train(model, train_images, train_labels, test_images, test_labels)  
+    model = TransformerClassifier(seq_len=28, token_dim=28, n_embd=64, n_blocks=2, n_classes=10)
+    train(model, train_images, train_labels, test_images, test_labels)
