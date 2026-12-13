@@ -39,7 +39,7 @@ def train(model: TransformerClassifier,
         loss.backward()
         opt.step()
 
-        if step % print_every == 0:
+        if step % print_every == 0 or step == 1:
             print(f'step {step}: loss {loss.data:.4f}')
 
     print(f'test acc: {evaluate(model, test_images, test_labels):.4f}')
