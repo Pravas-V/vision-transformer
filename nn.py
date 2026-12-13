@@ -100,6 +100,7 @@ class TransformerClassifier:
         self.ln_f = LayerNorm(n_embd)
         self.head = Linear(n_embd, n_classes)
         self.seq_len = seq_len
+        self.token_dim = token_dim
 
     def __call__(self, x : Tensor):
         '''
